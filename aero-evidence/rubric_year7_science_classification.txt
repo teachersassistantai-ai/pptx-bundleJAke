@@ -1,0 +1,37 @@
+Year 7 Science - Classification of living things - Short response task rubric
+Aligned to AC9S7U01 (role of classification, use of classification keys) and the Year 7 achievement standard (use classification systems to identify and organise organisms; explain how classification systems change).
+
+Criterion 1: Purpose of classification (Q1)
+A - Explains at least two purposes of classification (communication, identification of new species, understanding relationships) with a clear scientific rationale.
+B - Explains two purposes with some scientific reasoning.
+C - States one or two purposes of classification in general terms.
+D - Gives a vague or partly incorrect reason for classification.
+E - No relevant response.
+
+Criterion 2: Construction and use of a dichotomous key (Q2)
+A - Describes a key built on observable features, with steps that are mutually exclusive and logically ordered; identifies and resolves an anomaly (e.g. platypus) using scientific reasoning.
+B - Describes a key built on observable features with logically ordered steps; notes an anomaly.
+C - Describes a key with observable features; steps may be incomplete or not in a logical order.
+D - Describes a key that uses features that are not observable or steps that do not separate the organisms.
+E - No relevant response.
+
+Criterion 3: Scientific knowledge of vertebrate classes (Q3)
+A - Identifies two or more accurate distinguishing features for each class using scientific vocabulary (e.g. endothermic, ectothermic).
+B - Identifies two accurate distinguishing features for each class.
+C - Identifies at least one accurate distinguishing feature for each class.
+D - Identifies features that are partly inaccurate or not distinguishing.
+E - No relevant response.
+
+Criterion 4: Understanding that classification changes with evidence (Q4)
+A - Explains that classification changes as new evidence (including DNA) emerges, with an accurate example and an explanation of why the example was reclassified.
+B - Explains that classification changes with new evidence and gives an accurate example.
+C - States that classification changes over time with a general example.
+D - States that classification changes but gives an inaccurate or no example.
+E - No relevant response.
+
+Criterion 5: Binomial naming and scientific communication (Q5 and overall)
+A - Correct binomial name and conventions; scientific vocabulary used accurately throughout; spelling and grammar do not interfere with meaning.
+B - Correct binomial name; scientific vocabulary mostly accurate.
+C - Correct genus and species with minor convention errors; some scientific vocabulary.
+D - Incomplete or incorrect scientific name; everyday language only.
+E - No relevant response.

@@ -118,6 +118,58 @@ def pj(raw):
     return None
 
 
+# ---------- put activity fields where the renderer looks -----------------------
+# The writing step sometimes puts "questions" beside "content" instead of inside it, or writes a table's
+# title/headers/rows straight into "content" instead of under "data_table". Both used to print nothing
+# while the answer key still answered them (27 Dec 2026).
+CONTENT_FIELDS = ("passage", "passage_form", "questions", "cloze_text", "word_bank", "mcq_items", "match_pairs",
+                  "sequence_items", "writing_prompt", "writing_scaffold", "writing_lines", "tf_statements",
+                  "calculations", "data_table", "headers", "rows", "graph_type", "graph_instructions", "graph_height_cm")
+
+
+def _norm_table(t):
+    if isinstance(t, list):
+        t = next((x for x in t if isinstance(x, dict)), None)
+    if not isinstance(t, dict):
+        return None
+    hdrs = t.get("headers") or t.get("columns") or []
+    rows = t.get("rows") or []
+    if not isinstance(hdrs, list) or not isinstance(rows, list) or not rows:
+        return None
+    if not hdrs and isinstance(rows[0], dict):
+        hdrs = list(rows[0].keys())
+    if not hdrs:
+        return None
+    out = []
+    for r in rows:
+        if isinstance(r, dict):
+            r = [r.get(k, "") for k in hdrs]
+        out.append(r if isinstance(r, list) else [r])
+    return {"title": t.get("title") or "", "headers": hdrs, "rows": out}
+
+
+def _norm_activities(d):
+    if not isinstance(d, dict) or not isinstance(d.get("activities"), list):
+        return d
+    for a in d["activities"]:
+        if not isinstance(a, dict):
+            continue
+        c = a.get("content")
+        c = dict(c) if isinstance(c, dict) else {}
+        for k in CONTENT_FIELDS:
+            if a.get(k) and not c.get(k):
+                c[k] = a[k]
+        if not c.get("data_table") and c.get("headers") and c.get("rows"):
+            c["data_table"] = {"title": c.get("title"), "headers": c["headers"], "rows": c["rows"]}
+        tb = _norm_table(c.get("data_table"))
+        if tb:
+            c["data_table"] = tb
+        else:
+            c.pop("data_table", None)
+        a["content"] = c
+    return d
+
+
 # ---------- year band + palette ----------------------------------------------
 BANDS = {
     "PRIMARY": {"bf": "Bookman Old Style", "hf": "Bookman Old Style", "bs": 14, "h0": 34,
@@ -142,7 +194,7 @@ TIGHT = band_name == "SENIOR"
 GRID = "D9DCE1"  # soft grey gridlines (replaces default black)
 
 # parse inputs
-lit = pj(lit_raw); num = pj(num_raw)
+lit = _norm_activities(pj(lit_raw)); num = _norm_activities(pj(num_raw))
 enrich = pj(enrich_raw) or {}
 topic_clarified = (enrich.get("topic_clarified") or topic or "").strip() or topic
 au_context = (enrich.get("australian_context") or "").strip()
@@ -500,6 +552,25 @@ else:
 
         if c.get("passage"):
             box(c["passage"], "passage")
+        # any activity type can carry a table; it prints before the questions that use it
+        if c.get("data_table"):
+            dt = c["data_table"]
+            if isinstance(dt, dict):
+                if dt.get("title"):
+                    pa(dt["title"], bold=True, sz=B["bs"] - 1, clr=PRI)
+                hdrs = dt.get("headers", []); rws = dt.get("rows", [])
+                if hdrs and rws:
+                    t = doc.add_table(rows=1 + len(rws), cols=len(hdrs)); table_grid(t)
+                    hdr_cells(t.rows[0].cells, hdrs)
+                    for ri, row in enumerate(rws):
+                        for ci, val in enumerate(row):
+                            if ci < len(hdrs):
+                                cl2 = t.rows[ri + 1].cells[ci]; cl2.text = ""
+                                emit(cl2.paragraphs[0], str(val), sz=B["bs"] - 1); cell_pad(cl2, t=60, b=60)
+                        if ri % 2 == 1:
+                            for ci in range(len(hdrs)):
+                                shd(t.rows[ri + 1].cells[ci], B["tint"])
+                    doc.add_paragraph().paragraph_format.space_after = Pt(2)
         if at == "cloze_passage":
             wb = c.get("word_bank", [])
             if isinstance(wb, list) and wb:
@@ -558,31 +629,18 @@ else:
                     doc.add_paragraph(str(si), style="List Bullet")
             wl = c.get("writing_lines", 8); wl = wl if isinstance(wl, int) else 8
             writelines(wl)
-        if c.get("questions") and at not in ("cloze_passage", "multiple_choice", "true_false"):
-            for i, q in enumerate(c["questions"], 1):
+        qs = c.get("questions") if isinstance(c.get("questions"), list) else []
+        if qs and at in ("cloze_passage", "multiple_choice", "true_false"):
+            shown = json.dumps([c.get("cloze_text"), c.get("mcq_items"), c.get("tf_statements")], ensure_ascii=False)
+            qs = [q for q in qs if gq(q) and json.dumps(gq(q), ensure_ascii=False)[1:-1] not in shown]
+        if qs:
+            for i, q in enumerate(qs, 1):
                 numq(i, gq(q)); writelines(gl(q))
         if at == "calculation":
             calcs = c.get("calculations", [])
             if isinstance(calcs, list) and calcs:
                 for i, cc in enumerate(calcs, 1):
                     numq(i, cc); writelines(1)
-        if c.get("data_table") and at in ("data_interpretation", "drawing_graphing"):
-            dt = c["data_table"]
-            if isinstance(dt, dict):
-                if dt.get("title"):
-                    pa(dt["title"], bold=True, sz=B["bs"] - 1, clr=PRI)
-                hdrs = dt.get("headers", []); rws = dt.get("rows", [])
-                if hdrs and rws:
-                    t = doc.add_table(rows=1 + len(rws), cols=len(hdrs)); table_grid(t)
-                    hdr_cells(t.rows[0].cells, hdrs)
-                    for ri, row in enumerate(rws):
-                        for ci, val in enumerate(row):
-                            if ci < len(hdrs):
-                                cl2 = t.rows[ri + 1].cells[ci]; cl2.text = ""
-                                emit(cl2.paragraphs[0], str(val), sz=B["bs"] - 1); cell_pad(cl2, t=60, b=60)
-                        if ri % 2 == 1:
-                            for ci in range(len(hdrs)):
-                                shd(t.rows[ri + 1].cells[ci], B["tint"])
         if at == "drawing_graphing":
             if c.get("graph_instructions"):
                 pa(c["graph_instructions"], bold=True, sz=B["bs"] - 1)

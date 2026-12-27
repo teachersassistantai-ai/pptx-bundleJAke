@@ -127,6 +127,21 @@ CONTENT_FIELDS = ("passage", "passage_form", "questions", "cloze_text", "word_ba
                   "calculations", "data_table", "headers", "rows", "graph_type", "graph_instructions", "graph_height_cm")
 
 
+# It also makes up names for the information a question needs ("price_list", "practice_log", "context").
+# Anything unrecognised is printed above the questions, except names that look like answers or teacher notes.
+_KNOWN = set(CONTENT_FIELDS) | {"title", "columns", "glossary", "challenge_box", "instructions", "day",
+                                "activity_number", "activity_title", "activity_type", "difficulty", "estimated_minutes"}
+_PRIVATE = re.compile(r"answer|solution|correct|key|teacher|marking|error|mistake|note|working", re.I)
+
+
+def _plain_lines(v):
+    if isinstance(v, dict):
+        return ["**%s:** %s" % (str(k).replace("_", " ").capitalize(), "; ".join(_plain_lines(x))) for k, x in v.items()]
+    if isinstance(v, list):
+        return ["; ".join(_plain_lines(x)) for x in v]
+    return [str(v)] if v not in (None, "") else []
+
+
 def _norm_table(t):
     if isinstance(t, list):
         t = next((x for x in t if isinstance(x, dict)), None)
@@ -166,6 +181,26 @@ def _norm_activities(d):
             c["data_table"] = tb
         else:
             c.pop("data_table", None)
+        extras = []
+        for src in (c, a):
+            for k in list(src.keys()):
+                v = src[k]
+                if k in _KNOWN or k == "content" or k.startswith("_") or not isinstance(v, (str, list, dict)) or not v or _PRIVATE.search(k):
+                    continue
+                t2 = _norm_table(v) if isinstance(v, dict) or (isinstance(v, list) and isinstance(v[0], dict) and v[0].get("rows")) else None
+                if t2 is None and isinstance(v, list) and all(isinstance(x, dict) for x in v):
+                    t2 = _norm_table({"rows": v})
+                name = k.replace("_", " ").capitalize()
+                if t2:
+                    t2["title"] = t2["title"] or name
+                    t2["headers"] = [str(x).replace("_", " ").capitalize() if str(x).islower() else x for x in t2["headers"]]
+                    extras.append(("table", None, t2))
+                else:
+                    lines = [x for x in _plain_lines(v) if x.strip()]
+                    label = None if isinstance(v, str) and k.lower() in ("context", "scenario", "information", "text", "stimulus", "introduction") else name
+                    if lines:
+                        extras.append(("text", label, lines))
+        c["_extras"] = extras
         a["content"] = c
     return d
 
@@ -553,8 +588,10 @@ else:
         if c.get("passage"):
             box(c["passage"], "passage")
         # any activity type can carry a table; it prints before the questions that use it
-        if c.get("data_table"):
-            dt = c["data_table"]
+        for kind_, lab_, val_ in c.get("_extras") or []:
+            if kind_ == "text":
+                box(None, "plain", rows=(["**%s**" % lab_] if lab_ else []) + val_)
+        for dt in [c.get("data_table")] + [v_ for k_, l_, v_ in (c.get("_extras") or []) if k_ == "table"]:
             if isinstance(dt, dict):
                 if dt.get("title"):
                     pa(dt["title"], bold=True, sz=B["bs"] - 1, clr=PRI)
